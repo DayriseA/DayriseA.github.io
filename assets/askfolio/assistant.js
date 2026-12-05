@@ -14,6 +14,10 @@
 // disclaimer above its summary. A closed notice is gone, for the tab ("OK") or for every visit
 // ("Don't show again"); a privacy link in the header takes the place of the first two. The AI
 // disclosure in the header never closes.
+// Under the header, a strip shared by both views (messages and job offers spend alike) says where
+// the visitor and the service stand against the day's limits: the visitor's share of their daily
+// limit from 50 %, and a line while the service's budget is close to its limit, which gives way to
+// the notice that disables sending (the visitor's limit reached, the day closed, a quota).
 // It runs as a module: if this file or the client fails to load, nothing runs, the launcher stays
 // hidden and the rest of the page is untouched (rule 1).
 import {
@@ -76,7 +80,10 @@ const TEXT = {
     badTopic: "This topic is not available.",
     limited: "You have reached the message limit for now. Please come back later.",
     closing: "The previous answer is still closing. Please try again in a few seconds.",
-    budget: "The assistant has reached its daily limit and will be back tomorrow.",
+    budget: (hour) => `The assistant has reached its daily limit and will be back at ${hour}.`,
+    near: (hour) => `The assistant is close to its daily limit and may pause until ${hour}.`,
+    share: (percent) => `You have used ${number(percent)}% of your daily limit.`,
+    reached: (hour) => `You have reached your limit for today. You can use the assistant again from ${hour}.`,
     unavailable: "The assistant is currently unavailable.",
     tooLong: (max) => `Your message is too long (${number(max)} characters max).`,
     readingOffer: "Reading the job offer…",
@@ -132,7 +139,10 @@ const TEXT = {
     badTopic: "Ce sujet n’est pas disponible.",
     limited: "Vous avez atteint la limite de messages pour le moment. Revenez plus tard.",
     closing: "La réponse précédente se termine. Réessayez dans quelques secondes.",
-    budget: "L’assistant a atteint sa limite quotidienne et sera de retour demain.",
+    budget: (hour) => `L’assistant a atteint sa limite quotidienne et sera de retour à ${hour}.`,
+    near: (hour) => `L’assistant approche de sa limite quotidienne et pourrait s’interrompre jusqu’à ${hour}.`,
+    share: (percent) => `Vous avez utilisé ${number(percent)} % de votre limite quotidienne.`,
+    reached: (hour) => `Vous avez atteint votre limite pour aujourd’hui. Vous pourrez de nouveau utiliser l’assistant à partir de ${hour}.`,
     unavailable: "L’assistant est momentanément indisponible.",
     tooLong: (max) => `Votre message est trop long (${number(max)} caractères maximum).`,
     readingOffer: "Lecture de l’offre d’emploi…",
@@ -188,7 +198,10 @@ const heading = $("askfolio-title");
 const log = $("askfolio-log");
 const statuses = panel.querySelectorAll(".askfolio__status"); // one per view: a turn shows in both
 const live = $("askfolio-live");
+const signal = panel.querySelector(".askfolio__signal"); // the strip at the top of the room
 const notice = $("askfolio-notice");
+const near = $("askfolio-near"); // the service's budget close to its limit, or closed by a turn
+const usage = $("askfolio-usage"); // the visitor's share of their daily limit, from 50 %
 const challenge = $("askfolio-turnstile");
 const form = $("askfolio-ask");
 const question = $("askfolio-question");
@@ -274,8 +287,8 @@ if (health.status !== "unavailable") {
   }
   showStarter();
   showLog();
-  if (health.status === "budget_exhausted") block(TEXT.budget, health.retryAt);
-  limitsChanged();
+  if (health.status === "budget_exhausted") dayClosed(health.retryAt);
+  limitsChanged(); // draws the near-limit line too, when health said the budget is close to it
   launcher.hidden = false;
   for (const button of [...topicButtons, ...viewButtons]) button.hidden = false;
   followPage();
@@ -555,6 +568,7 @@ function setStatus(text, stage) {
 // ─── States: what can be sent, and the notices ────────────────────────────────────────────────
 
 function refresh() {
+  drawUsage();
   const tooLong = messageLength(question.value) > client.limits.maxMessageChars;
   send.disabled = blocked !== null || tooLong;
   send.hidden = turning; // Stop takes Send's place during a turn, a message's or a job offer's
@@ -579,14 +593,95 @@ function refresh() {
   launcher.classList.toggle("is-busy", turning);
 }
 
-function block(text, until, withContact = true) {
-  blocked = { until: until ?? 0 };
+/**
+ * The visitor's share of their daily limit, as a gauge from 50 % (a sentence read in place and a
+ * bar hidden from screen readers, outside the live region: never announced), and the line of the
+ * service's budget while no notice shows. Both come from what the service last said
+ * (`client.usage`): health, a session, the end of a turn, a refusal; after 00:00 UTC both are null.
+ * A `budget` value the script does not know reads as "ok": no line. Under the limit notice the
+ * gauge steps aside too: the notice already says the limit is reached, and a short panel needs
+ * the room for the answer that reached it.
+ */
+function drawUsage() {
+  const { visitorShare, budget } = client.usage;
+  usage.hidden = visitorShare === null || visitorShare < 50 || blocked?.kind === "limit";
+  if (!usage.hidden) {
+    usage.querySelector(".askfolio__usage-text").textContent = TEXT.share(visitorShare);
+    usage.style.setProperty("--askfolio-share", `${Math.min(100, visitorShare)}%`);
+  }
+  near.hidden = (budget !== "near_limit" && budget !== "exhausted") || blocked !== null;
+  near.textContent = near.hidden ? "" : dayLine();
+}
+
+/**
+ * The line of the service's daily budget: close to its limit, or closed by the last turn. A line,
+ * not a notice: only a refused request or health blocks sending, so the answer stays reachable.
+ */
+function dayLine() {
+  const { budget, resetAt } = client.usage;
+  return (budget === "exhausted" ? TEXT.budget : TEXT.near)(hour(resetAt));
+}
+
+/**
+ * `at` in the visitor's local time, hours and minutes, to the nearest minute (a deadline counted
+ * from a Retry-After lands a moment off 00:00 UTC): 00:00 UTC is 01:00 in Paris in winter.
+ */
+function hour(at) {
+  const minute = Math.round(at / 60_000) * 60_000;
+  return new Date(minute).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * The day is closed: nothing can be sent until `until`, whose local hour the notice gives, unless
+ * `at` gives it instead (when the deadline is only a time to ask health again).
+ */
+function dayClosed(until, at = until) {
+  block(TEXT.budget(hour(at)), until);
+}
+
+/**
+ * The visitor's own limit, reached: nothing can be sent until 00:00 UTC, as the refusal's
+ * Retry-After counts it (`seconds`) when there is one: `client.usage.resetAt` is the midnight after
+ * the response, which is a day late for a refusal sent before 00:00 UTC and answered after it.
+ * Returns the notice.
+ */
+function limitReached(seconds = null) {
+  const until = seconds === null ? client.usage.resetAt : Date.now() + seconds * 1000;
+  const text = TEXT.reached(hour(until));
+  block(text, until, true, "limit"); // with the contact link
+  return text;
+}
+
+/**
+ * After a turn, ended or failed, from its last event, read after what was just announced: at 100 %
+ * the visitor gets the limit notice at once, since their next request would be refused; a day
+ * reported closed gets its line (drawn by drawUsage), and the chat stays open. Nothing when a
+ * notice already blocks.
+ */
+function afterTurn() {
+  const { visitorShare, budget } = client.usage;
+  if (blocked !== null) return;
+  const said = live.textContent;
+  if (visitorShare === 100) announce(`${said} ${limitReached()}`);
+  else if (budget === "exhausted") announce(`${said} ${dayLine()}`);
+}
+
+/**
+ * A notice that disables sending until `until`; `kind` "limit" for the visitor's daily limit,
+ * whose gauge steps aside.
+ */
+function block(text, until, withContact = true, kind = null) {
+  blocked = { until: until ?? 0, kind };
   notice.hidden = false;
   challenge.hidden = true; // no challenge, nor its last state ("Success"), under the notice
   notice.querySelector(".askfolio__notice-text").textContent = text;
   notice.querySelector(".askfolio__contact").hidden = !withContact;
   announce(text);
   refresh();
+  // On a panel short enough for the room under the header to scroll, the notice may be above what
+  // is in view: brought down to its top edge, the rest below it as it was.
+  const above = main.getBoundingClientRect().top - notice.getBoundingClientRect().top;
+  if (panel.open && above > 0) main.scrollTop -= above;
   if (document.activeElement?.closest("[data-askfolio-placard]:not(.askfolio__placard--report)")) {
     fieldOf(view).focus(); // the notice it was in stepped aside
   }
@@ -611,14 +706,19 @@ function pause(text, seconds, withContact) {
 
 /**
  * Once a notice's time has passed, asks health again, on a visitor's action only: the focus
- * coming into the panel. Concurrent calls share one request.
+ * coming into the panel, or a send. Concurrent calls share one request. Otherwise it only draws
+ * the day's limits again, which need no request: after 00:00 UTC, yesterday's share and budget
+ * line leave (`client.usage` holds nulls).
  */
 function recheck() {
-  if (blocked === null || Date.now() < blocked.until) return Promise.resolve();
+  if (blocked === null || Date.now() < blocked.until) {
+    drawUsage();
+    return Promise.resolve();
+  }
   checking ??= client.health().then((answer) => {
     checking = null;
     if (answer.status === "available") unblock();
-    else if (answer.status === "budget_exhausted") block(TEXT.budget, answer.retryAt);
+    else if (answer.status === "budget_exhausted") dayClosed(answer.retryAt);
     else block(TEXT.unavailable, Date.now() + 60_000);
   });
   return checking;
@@ -665,7 +765,7 @@ function fail(error, say, words = TEXT) {
       return say(words.humanCheck);
     case "unavailable":
       return error.status === "budget_exhausted"
-        ? block(words.budget, Date.now() + 3_600_000)
+        ? dayClosed(Date.now() + 3_600_000, client.usage.resetAt) // health again in an hour
         : block(words.unavailable, Date.now() + 60_000);
     case "network":
       return say(words.network);
@@ -673,13 +773,23 @@ function fail(error, say, words = TEXT) {
     case "stream":
       return say(words.interrupted);
     case "http":
+      if (error.code === "rate_limited" && error.limit === "visitor_daily_budget") {
+        return limitReached(error.retryAfter ?? null);
+      }
       if (error.code === "rate_limited") {
-        // Three causes, one code: a short Retry-After is a stream still closing (after a stop).
+        // Several causes, one code, and the response does not say which (but for the visitor's
+        // daily limit, above). A Retry-After of five seconds or less is usually the service busy
+        // for a few seconds (a stream still closing after a stop, the service full, turns in
+        // flight finishing), but a quota five seconds from its reset gives the same response.
+        // Either way: a short wait, then send again.
         const seconds = error.retryAfter ?? 60;
         return seconds <= 5 ? pause(words.closing, seconds, false) : pause(words.limited, seconds);
       }
       if (error.code === "budget_exhausted") {
-        return block(words.budget, Date.now() + (error.retryAfter ?? 3600) * 1000);
+        const seconds = error.retryAfter ?? null;
+        return seconds === null
+          ? dayClosed(Date.now() + 3_600_000, client.usage.resetAt)
+          : dayClosed(Date.now() + seconds * 1000);
       }
       if (error.code === "service_unavailable") {
         return block(words.unavailable, Date.now() + 60_000);
@@ -828,15 +938,42 @@ function grow(instant = opening) {
 // folded or unfolded, a report, a view shown (mutations in the views); what resizes the room under
 // the header or the composer from elsewhere: the challenge or a notice in the strip, the question
 // field growing, the layout for limited heights (sizes); the window; and once an eased growth has
-// ended, what it left to show. Once per frame.
+// ended, what it left to show. Once per frame: the question field's room first (a conversation
+// started keeps more room for its log), then whether the room scrolls as a whole.
 let sizing = 0;
 const queueGrow = () => {
   sizing ||= requestAnimationFrame(() => {
     sizing = 0;
+    fitField();
     grow();
     holdComposer();
+    scrollWhole();
   });
 };
+
+/**
+ * Whether the room under the header scrolls as a whole (a panel too short for the strip and a
+ * view together). Its scroll areas (the log, the empty conversation, the job-offer sheet) then
+ * hand a swipe or a wheel that reaches their end on to it (CSS), so that the strip scrolled away
+ * can always be brought back; the room itself keeps it from the page behind. Otherwise each area
+ * keeps its own: a room that does not scroll could not keep it from the page.
+ */
+function scrollWhole() {
+  main.classList.toggle("is-whole", main.scrollHeight > main.clientHeight + 1);
+}
+
+// Over the floating panel outside that room (its header, its edges), which has nothing to scroll,
+// a wheel would scroll the page behind the panel: it scrolls nothing (a finger: CSS). Zooming with
+// Ctrl stays the browser's. The full-screen sheet's page does not scroll (CSS).
+panel.addEventListener(
+  "wheel",
+  (event) => {
+    if (!panel.matches(":modal") && !event.ctrlKey && !main.contains(event.target)) {
+      event.preventDefault();
+    }
+  },
+  { passive: false },
+);
 new MutationObserver(queueGrow).observe(main, {
   subtree: true,
   childList: true,
@@ -845,7 +982,7 @@ new MutationObserver(queueGrow).observe(main, {
   attributeFilter: ["open", "hidden"],
 });
 const growSizes = new ResizeObserver(queueGrow);
-for (const node of [main, form, question, panel.querySelector(".askfolio__signal"), ...starters]) {
+for (const node of [main, form, question, signal, ...starters]) {
   growSizes.observe(node);
 }
 panel.addEventListener("transitionend", (event) => {
@@ -1204,6 +1341,7 @@ function showView(next) {
   views.offer.hidden = next !== "offer";
   if (next === "offer") tabMark.hidden = true; // the report it pointed to is in view
   showPrivacy();
+  drawUsage(); // no focus may come with a click (Safari): the day's limits as they are now
   giveScroll();
   scrollLog();
 }
@@ -1310,6 +1448,21 @@ function setTopic(next) {
   refresh();
 }
 
+/**
+ * Applies the topic chosen on the page during the turn that just ended. Its announcement (a new
+ * conversation) comes after what the turn announced, in the same announcement: the answer or the
+ * report, and a notice such as the visitor's limit, are still read, then the change.
+ */
+function applyPending() {
+  if (pending === null) return;
+  const next = pending;
+  pending = null;
+  const said = live.textContent;
+  setTopic(next);
+  const change = live.textContent;
+  if (said !== "" && change !== said) announce(`${said} ${change}`);
+}
+
 /** After a conversation was folded: the latest folded ones in view, and the change announced. */
 function startOver() {
   log.scrollTop = log.scrollHeight;
@@ -1354,24 +1507,28 @@ question.addEventListener("focus", async () => {
 
 /**
  * The question field grows with its text up to the room the view leaves it: the room under the
- * header (less a blocking notice or a challenge in the strip above) minus the topic row, the
+ * header less the strip at its top (a notice, the day's limits, a challenge), the topic row, the
  * smallest body and the rest of the composer, its notice and its action row included. Beyond it,
  * the field scrolls inside itself, and Send stays in the panel. A panel too short for even that
  * (a phone in landscape) keeps the field at its smallest and scrolls as a whole.
  */
 function fitField() {
   if (!panel.open || view !== "chat") return;
-  const body = Math.min(120, main.clientHeight * 0.1); // a share kept for the log above
-  const rest = topic.parentElement.offsetHeight + body + form.offsetHeight - question.offsetHeight;
+  // A share kept for the log above, and never less than the least CSS gives its body (a started
+  // conversation keeps a few lines): otherwise Send would end below the panel's edge.
+  const least = parseFloat(getComputedStyle(log.parentElement).minHeight) || 0; // "auto": none
+  const body = Math.max(Math.min(120, main.clientHeight * 0.1), least);
+  const rest = signal.offsetHeight + topic.parentElement.offsetHeight + body + form.offsetHeight -
+    question.offsetHeight;
   const room = main.clientHeight - rest;
   question.style.setProperty("--askfolio-room", `${Math.floor(room)}px`);
 }
 
-// The room changes with the panel's size, the strip's notice or challenge, a notice closing, the
-// view shown; the field's own growth leaves it as it is.
+// The room changes with the panel's size, the strip at its top (inside the room, so the room's own
+// size does not change with it: a notice, its kind or its end, the day's limits, a challenge), a
+// notice closing, the view shown; the field's own growth leaves it as it is.
 const fieldRoom = new ResizeObserver(fitField);
-fieldRoom.observe(main);
-fieldRoom.observe(form);
+for (const node of [main, form, signal]) fieldRoom.observe(node);
 
 function limitsChanged() {
   count();
@@ -1485,10 +1642,10 @@ form.addEventListener("submit", async (event) => {
       count();
     }
   }
-  if (pending !== null) {
-    setTopic(pending); // a topic button pressed during the turn
-    pending = null;
-  }
+  // This answer may have used the rest of the visitor's limit, or of the day; a failed turn's last
+  // event may say so too (no retry then).
+  afterTurn();
+  applyPending(); // a topic button pressed during the turn
   if (!panel.contains(document.activeElement)) leaveStop(active); // once the result is drawn
 });
 
@@ -1542,6 +1699,7 @@ function show(next) {
 
 offerPdf.addEventListener("change", async () => {
   const file = offerPdf.files[0];
+  drawUsage(); // as typing does (a file dropped on the control brings no focus)
   showFile();
   const problem = file === undefined ? null : await client.checkOffer({ pdf: file });
   if (offerPdf.files[0] !== file) return; // another file was picked meanwhile
@@ -1556,6 +1714,7 @@ $("askfolio-offer-remove").addEventListener("click", () => {
 });
 
 offerText.addEventListener("input", () => {
+  drawUsage(); // as typing a question does: after 00:00 UTC, yesterday's limits leave
   const max = client.limits.jobOfferMaxTextChars;
   const text = offerTextLength(offerText.value) > max ? TEXT.offerLong(max) : "";
   if (text !== offerError.textContent) offerProblem(text, false); // once, not at every key; the
@@ -1653,6 +1812,7 @@ offerForm.addEventListener("submit", async (event) => {
     if (file === undefined && offerText.value === text) offerText.value = ""; // the offer sent
     if (sentFile) dropFile(); // leaves the page; the service stores none either
     showReport(result.value);
+    afterTurn(); // as after a message: read after the summary
     scrolls.report = 0; // a new report is read from its top
     // The report replaces the form, unless the visitor is working in it: then it waits behind
     // "See the report", and its summary is announced either way.
@@ -1676,11 +1836,9 @@ offerForm.addEventListener("submit", async (event) => {
       if (sentFile) dropFile();
       offerProblem(refused(file !== undefined));
     }
+    afterTurn(); // a failed analysis's last event may say a limit was reached
   }
-  if (pending !== null) {
-    setTopic(pending); // a topic button pressed during the analysis
-    pending = null;
-  }
+  applyPending(); // a topic button pressed during the analysis
   if (!panel.contains(document.activeElement)) leaveStop(active); // unless the report took it
 });
 

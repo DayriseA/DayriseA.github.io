@@ -377,6 +377,12 @@ html:has(.askfolio:modal) {
   padding: 14px 14px 0 20px;
 }
 
+/* A finger dragged on the floating panel's header would scroll the page behind it: the header has
+   nothing to scroll (a wheel: assistant.js). Pinching still zooms. */
+.askfolio:not(:modal) .askfolio__head {
+  touch-action: pinch-zoom;
+}
+
 .askfolio:modal .askfolio__head {
   padding-top: max(14px, env(safe-area-inset-top));
   padding-inline: max(20px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-right));
@@ -786,10 +792,13 @@ html:has(.askfolio:modal) {
   }
 }
 
-/* ---------- Under the header: why nothing can be sent, and the human check ----------
-   Shared by both views, and never scrolled away: a notice disables Send and Analyze alike, and the
-   challenge must be in the layout whenever either can be pressed (a session may be created or
-   renewed by a message or by an analysis). Empty, the strip takes no room. */
+/* ---------- Under the header: why nothing can be sent, the day's limits, the human check ----------
+   Shared by both views, at the top of the room under the header: a notice disables Send and
+   Analyze alike, the visitor's share and the service's budget count messages and analyses alike,
+   and the challenge must be in the layout whenever either can be pressed (a session may be created
+   or renewed by a message or by an analysis). It is part of that room, not of the header: on a
+   panel too short for it and a view together, it scrolls away with the rest, so that it never
+   leaves the conversation or the report without room. Empty, the strip takes no room. */
 
 .askfolio__signal {
   flex: none;
@@ -797,11 +806,12 @@ html:has(.askfolio:modal) {
 
 /* ---------- Conversation ---------- */
 
-/* Everything under the header and the strip. It fits the panel: in the conversation, the composer
-   (the notice, the question, Send) keeps its height at the bottom and the part above it gives, the
-   log or the empty conversation scrolling inside itself. Only when the panel is too short for even a
-   small body over the composer (a phone in landscape, a virtual keyboard) does it scroll as a whole,
-   instead of clipping, so that Send and Analyze stay reachable and the header never moves. */
+/* Everything under the header: the strip, then the view shown. It fits the panel: in the
+   conversation, the composer (the notice, the question, Send) keeps its height at the bottom and
+   the part above it gives, the log or the empty conversation scrolling inside itself. Only when the
+   panel is too short for the strip and even a small body over the composer (a phone in landscape, a
+   virtual keyboard, a tall strip) does it scroll as a whole, instead of clipping, so that the log,
+   the report, Send and Analyze stay reachable and the header never moves. */
 .askfolio__main {
   display: flex;
   flex: 1 1 0;
@@ -812,6 +822,14 @@ html:has(.askfolio:modal) {
   scrollbar-width: thin;
   scrollbar-color: rgba(169, 187, 220, .3) transparent;
   container-type: size; /* the question field's growth follows the room left */
+}
+
+/* While the room scrolls as a whole (assistant.js sets is-whole), a scroll area inside it hands a
+   swipe or a wheel that reaches its end on to the room, so that the strip scrolled away can always
+   be brought back; the room's own containment keeps it from the page. Otherwise each area contains
+   its own: a room that does not scroll could not. */
+.askfolio__main.is-whole :is(.askfolio__log, .askfolio__empty, .askfolio__sheet) {
+  overscroll-behavior: auto;
 }
 
 /* A view fills the room under the header, and grows past it when the room is too short. */
@@ -954,6 +972,13 @@ html:has(.askfolio:modal) {
 /* The current conversation started: its invitation leaves (assistant.js sets is-started). */
 .askfolio__log.is-started + .askfolio__empty {
   display: none;
+}
+
+/* A started log keeps room for its padding and a few lines: squeezed below that (a short panel, a
+   tall strip), it would spill over the composer, or leave no room to read; instead, the room under
+   the header scrolls as a whole, and a height set by hand is raised (holdComposer). */
+.askfolio__body:has(> .askfolio__log.is-started) {
+  min-height: 6rem;
 }
 
 /* A new conversation under folded past ones: they stay at the top of the log, which gives way
@@ -1444,6 +1469,56 @@ html:has(.askfolio:modal) {
 .askfolio__contact:hover {
   color: var(--lamp-soft);
   text-decoration-thickness: 2px;
+}
+
+/* ---------- The day's limits: the visitor's share and the service's budget ----------
+   Information, not an alarm: small moonlight type, the counter's, in the strip shared by both
+   views, since messages and job offers spend alike. The line of the service's budget is a note
+   with a short rule before it, as a report's note on a long offer. The gauge, from 50 %, is a
+   sentence over a hairline track whose cold fill shows the visitor's share, for the eye only. */
+
+.askfolio__near,
+.askfolio__usage {
+  margin: 10px 20px 0;
+  font: 400 .875rem/1.4 var(--sans);
+  color: var(--moon-dim);
+}
+
+.askfolio:modal .askfolio__near,
+.askfolio:modal .askfolio__usage {
+  margin-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
+}
+
+.askfolio__near {
+  position: relative;
+  padding-left: 24px;
+}
+
+.askfolio__near::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: .68em;
+  width: 9px;
+  height: 1.5px;
+  background: var(--haze);
+}
+
+.askfolio__gauge {
+  height: 3px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: rgba(132, 162, 222, .16);
+  overflow: hidden;
+}
+
+.askfolio__gauge-fill {
+  display: block;
+  width: var(--askfolio-share, 0%); /* assistant.js: the visitor's share */
+  height: 100%;
+  border-radius: inherit;
+  background: var(--haze);
+  transition: width .4s cubic-bezier(.25, .8, .35, 1);
 }
 
 /* ---------- The question ---------- */
@@ -2657,6 +2732,17 @@ html:has(.askfolio:modal) {
   }
 
   .askfolio__meter i {
+    background: GrayText;
+  }
+
+  .askfolio__near::before,
+  .askfolio__gauge,
+  .askfolio__gauge-fill {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .askfolio__gauge {
     background: GrayText;
   }
 

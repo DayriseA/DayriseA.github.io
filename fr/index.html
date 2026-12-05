@@ -422,14 +422,19 @@
       </div>
       <div class="askfolio__scale" aria-hidden="true"><span class="askfolio__needle"></span></div>
     </header>
-    <div class="askfolio__signal">
-      <p class="askfolio__notice" id="askfolio-notice" hidden>
-        <span class="askfolio__notice-text"></span>
-        <a class="askfolio__contact" href="mailto:adrien.maisak@gmail.com">Écrire à Adrien</a>
-      </p>
-      <div class="askfolio__turnstile" id="askfolio-turnstile"></div>
-    </div>
     <div class="askfolio__main">
+      <div class="askfolio__signal">
+        <p class="askfolio__notice" id="askfolio-notice" hidden>
+          <span class="askfolio__notice-text"></span>
+          <a class="askfolio__contact" href="mailto:adrien.maisak@gmail.com">Écrire à Adrien</a>
+        </p>
+        <p class="askfolio__near" id="askfolio-near" hidden></p>
+        <div class="askfolio__usage" id="askfolio-usage" hidden>
+          <p class="askfolio__usage-text"></p>
+          <div class="askfolio__gauge" aria-hidden="true"><span class="askfolio__gauge-fill"></span></div>
+        </div>
+        <div class="askfolio__turnstile" id="askfolio-turnstile"></div>
+      </div>
       <div class="askfolio__view" id="askfolio-view-chat" role="tabpanel" aria-labelledby="askfolio-tab-chat">
         <div class="askfolio__topic">
           <label for="askfolio-topic">Sujet</label>
@@ -502,7 +507,7 @@
             <form class="askfolio__offer" id="askfolio-offer">
               <p class="askfolio__invite askfolio__lead">Collez une offre d’emploi, ou importez-la en PDF, pour la comparer au profil d’Adrien.</p>
               <div class="askfolio__placard" id="askfolio-placard-offer" role="group" aria-label="À propos de l’analyse" data-askfolio-placard="offer">
-                <p class="askfolio__placard-text">L’analyse sera générée par IA à partir du contenu de ce portfolio. Elle peut être incomplète ou erronée et ne remplace pas un entretien&nbsp;: lisez-la avec un regard critique. Le fichier et le texte de l’offre ne seront pas conservés. <a class="askfolio__more" href="confidentialite/" target="_blank" rel="noopener">Confidentialité<span class="vh"> (s’ouvre dans un nouvel onglet)</span></a></p>
+                <p class="askfolio__placard-text">L’analyse sera générée par IA à partir du contenu de ce portfolio. Elle ne constitue pas une évaluation du candidat, peut être incomplète ou erronée et ne remplace pas un entretien&nbsp;: lisez-la avec un regard critique. Le fichier et le texte de l’offre ne seront ni conservés ni journalisés. <a class="askfolio__more" href="confidentialite/" target="_blank" rel="noopener">Confidentialité<span class="vh"> (s’ouvre dans un nouvel onglet)</span></a></p>
                 <div class="askfolio__placard-actions">
                   <button class="askfolio__placard-ok" type="button" data-askfolio-close="session">OK</button>
                   <button class="askfolio__placard-never" type="button" data-askfolio-close="always">Ne plus afficher</button>
