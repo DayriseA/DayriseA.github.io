@@ -79,7 +79,7 @@ const TEXT = {
     generic: "Something went wrong. Please try again.",
     badTopic: "This topic is not available.",
     limited: "You have reached the message limit for now. Please come back later.",
-    closing: "The previous answer is still closing. Please try again in a few seconds.",
+    busy: "The assistant is busy. Please try again in a few seconds.", // a short wait (either view)
     budget: (hour) => `The assistant has reached its daily limit and will be back at ${hour}.`,
     near: (hour) => `The assistant is close to its daily limit and may pause until ${hour}.`,
     share: (percent) => `You have used ${number(percent)}% of your daily limit.`,
@@ -92,7 +92,6 @@ const TEXT = {
     offerStopped: "Analysis stopped.",
     offerInterrupted: "The analysis was interrupted.",
     offerLimited: "You have reached the usage limit for now. Please come back later.",
-    offerClosing: "The previous request is still closing. Please try again in a few seconds.",
     offerType: "Only PDF files are accepted.",
     offerSize: (bytes) => `The file is too large (${megabytes(bytes)} MB max).`,
     offerUnreadable: "The text of this PDF could not be read. Please paste the offer instead.",
@@ -138,7 +137,7 @@ const TEXT = {
     generic: "Une erreur est survenue. Réessayez.",
     badTopic: "Ce sujet n’est pas disponible.",
     limited: "Vous avez atteint la limite de messages pour le moment. Revenez plus tard.",
-    closing: "La réponse précédente se termine. Réessayez dans quelques secondes.",
+    busy: "L’assistant est occupé. Réessayez dans quelques secondes.",
     budget: (hour) => `L’assistant a atteint sa limite quotidienne et sera de retour à ${hour}.`,
     near: (hour) => `L’assistant approche de sa limite quotidienne et pourrait s’interrompre jusqu’à ${hour}.`,
     share: (percent) => `Vous avez utilisé ${number(percent)} % de votre limite quotidienne.`,
@@ -151,7 +150,6 @@ const TEXT = {
     offerStopped: "Analyse arrêtée.",
     offerInterrupted: "L’analyse a été interrompue.",
     offerLimited: "Vous avez atteint la limite d’utilisation pour le moment. Revenez plus tard.",
-    offerClosing: "La requête précédente se termine. Réessayez dans quelques secondes.",
     offerType: "Seuls les fichiers PDF sont acceptés.",
     offerSize: (bytes) => `Le fichier est trop volumineux (${megabytes(bytes)} Mo maximum).`,
     offerUnreadable: "Le texte de ce PDF n’a pas pu être lu. Collez plutôt le texte de l’offre.",
@@ -188,7 +186,6 @@ const OFFER_TEXT = {
   stopped: TEXT.offerStopped,
   interrupted: TEXT.offerInterrupted,
   limited: TEXT.offerLimited,
-  closing: TEXT.offerClosing,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -783,7 +780,7 @@ function fail(error, say, words = TEXT) {
         // flight finishing), but a quota five seconds from its reset gives the same response.
         // Either way: a short wait, then send again.
         const seconds = error.retryAfter ?? 60;
-        return seconds <= 5 ? pause(words.closing, seconds, false) : pause(words.limited, seconds);
+        return seconds <= 5 ? pause(words.busy, seconds, false) : pause(words.limited, seconds);
       }
       if (error.code === "budget_exhausted") {
         const seconds = error.retryAfter ?? null;
