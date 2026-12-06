@@ -858,6 +858,21 @@ function picking() {
   }
 }
 
+// While the topic list is open, the browser brings a topic reached by the keyboard into view in
+// the list, but may scroll the room under the header and the page too, as if the topic were in
+// them: the control would move away, and the list, which follows it, with it, or off screen. Both
+// stay where they were.
+let roomAt = 0;
+let pageAt = window.scrollY;
+main.addEventListener("scroll", () => {
+  if (picking()) main.scrollTop = roomAt;
+  else roomAt = main.scrollTop;
+});
+window.addEventListener("scroll", () => {
+  if (!panel.open || !picking()) pageAt = window.scrollY;
+  else window.scrollTo({ left: window.scrollX, top: pageAt, behavior: "instant" });
+}, { passive: true });
+
 // A modal sheet gets Escape from the browser; the floating panel handles it here, unless Escape
 // is closing the topic list.
 panel.addEventListener("keydown", (event) => {

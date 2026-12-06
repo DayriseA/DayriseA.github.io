@@ -657,9 +657,12 @@ html:has(.askfolio:modal) {
     display: none;
   }
 
+  /* The list opens where the browser finds the most room, under or over the control. Its height
+     never goes past that room (100%), its margins taken out: on a short window, it scrolls instead
+     of leaving its last topics off screen. Its ends keep a wheel from the page behind. */
   .askfolio__select::picker(select) {
     min-width: 16.5rem;
-    max-height: min(26rem, 70dvh);
+    max-height: min(26rem, 70dvh, calc(100% - 8px));
     margin-block: 4px;
     padding: 6px 0;
     color: var(--moon);
@@ -669,6 +672,15 @@ html:has(.askfolio:modal) {
     box-shadow: 0 24px 56px -18px rgba(0, 0, 0, .9), 0 0 44px -26px rgba(246, 185, 79, .6);
     scrollbar-width: thin;
     scrollbar-color: rgba(169, 187, 220, .3) transparent;
+    overscroll-behavior: contain;
+  }
+
+  /* A finger reaching the list's end would still scroll the page behind the floating panel: while
+     the list is open, the page does not scroll (the sheet's never does), its scrollbar's room kept,
+     so that nothing moves sideways. */
+  html:has(.askfolio:not(:modal) .askfolio__select:open) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
   }
 
   .askfolio__select option {
