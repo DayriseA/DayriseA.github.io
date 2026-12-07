@@ -84,6 +84,7 @@ const TEXT = {
     near: (hour) => `The assistant is close to its daily limit and may pause until ${hour}.`,
     share: (percent) => `You have used ${number(percent)}% of your daily limit.`,
     reached: (hour) => `You have reached your limit for today. You can use the assistant again from ${hour}.`,
+    reachedBrief: "Daily quota used up", // the same notice, short: the sentence in its tooltip
     unavailable: "The assistant is currently unavailable.",
     tooLong: (max) => `Your message is too long (${number(max)} characters max).`,
     readingOffer: "Reading the job offer…",
@@ -142,6 +143,7 @@ const TEXT = {
     near: (hour) => `L’assistant approche de sa limite quotidienne et pourrait s’interrompre jusqu’à ${hour}.`,
     share: (percent) => `Vous avez utilisé ${number(percent)} % de votre limite quotidienne.`,
     reached: (hour) => `Vous avez atteint votre limite pour aujourd’hui. Vous pourrez de nouveau utiliser l’assistant à partir de ${hour}.`,
+    reachedBrief: "Quota journalier épuisé",
     unavailable: "L’assistant est momentanément indisponible.",
     tooLong: (max) => `Votre message est trop long (${number(max)} caractères maximum).`,
     readingOffer: "Lecture de l’offre d’emploi…",
@@ -197,6 +199,10 @@ const statuses = panel.querySelectorAll(".askfolio__status"); // one per view: a
 const live = $("askfolio-live");
 const signal = panel.querySelector(".askfolio__signal"); // the strip at the top of the room
 const notice = $("askfolio-notice");
+const brief = $("askfolio-brief"); // a notice's short form, its full sentence in a tooltip
+const tip = $("askfolio-brief-tip"); // that tooltip
+// Without the Popover API, which draws the tooltip over everything, a notice shows its sentence.
+const BRIEF = typeof tip.showPopover === "function";
 const near = $("askfolio-near"); // the service's budget close to its limit, or closed by a turn
 const usage = $("askfolio-usage"); // the visitor's share of their daily limit, from 50 %
 const challenge = $("askfolio-turnstile");
@@ -266,6 +272,9 @@ let quiet = 0; // the presses on a handle in a row that did not drag: a double c
 let settling = null; // the animation back to the default size
 let view = "chat"; // the view shown: "chat" or "offer"
 let showing = "form"; // what the job-offer view shows: "form" or "report"
+let tipTimer = 0; // the tooltip of a notice's short form, closing once the pointer has left
+let hovering = false; // a pointer over the notice or the tooltip
+let pressed = null; // the press on the label or the tooltip that leads to a click, if any
 const scrolls = { chat: null, form: 0, report: 0 }; // where each view was last scrolled, shown
 const closed = new Set([...closedIn("session"), ...closedIn("always")]); // the notices closed
 
@@ -645,7 +654,7 @@ function dayClosed(until, at = until) {
 function limitReached(seconds = null) {
   const until = seconds === null ? client.usage.resetAt : Date.now() + seconds * 1000;
   const text = TEXT.reached(hour(until));
-  block(text, until, true, "limit"); // with the contact link
+  block(text, until, true, "limit", TEXT.reachedBrief); // with the contact link
   return text;
 }
 
@@ -665,13 +674,22 @@ function afterTurn() {
 
 /**
  * A notice that disables sending until `until`; `kind` "limit" for the visitor's daily limit,
- * whose gauge steps aside.
+ * whose gauge steps aside. With `short`, the strip shows that label, a button whose tooltip holds
+ * `text` (see showTip), and which describes it to a screen reader; `text` is announced either way.
  */
-function block(text, until, withContact = true, kind = null) {
+function block(text, until, withContact = true, kind = null, short = null) {
+  const focused = document.activeElement; // before a part of the notice it is on may go
   blocked = { until: until ?? 0, kind };
   notice.hidden = false;
   challenge.hidden = true; // no challenge, nor its last state ("Success"), under the notice
-  notice.querySelector(".askfolio__notice-text").textContent = text;
+  const shortened = short !== null && BRIEF;
+  hideTip();
+  const sentence = notice.querySelector(".askfolio__notice-text");
+  sentence.hidden = shortened;
+  sentence.textContent = shortened ? "" : text;
+  brief.hidden = !shortened;
+  brief.textContent = shortened ? short : "";
+  tip.textContent = shortened ? text : "";
   notice.querySelector(".askfolio__contact").hidden = !withContact;
   announce(text);
   refresh();
@@ -681,11 +699,14 @@ function block(text, until, withContact = true, kind = null) {
   if (panel.open && above > 0) main.scrollTop -= above;
   if (document.activeElement?.closest("[data-askfolio-placard]:not(.askfolio__placard--report)")) {
     fieldOf(view).focus(); // the notice it was in stepped aside
+  } else if (notice.contains(focused) && focused.closest("[hidden]")) {
+    fieldOf(view).focus(); // the previous notice's label or link it was on is gone: as in unblock
   }
 }
 
 function unblock() {
   clearTimeout(timer);
+  hideTip();
   const inNotice = notice.contains(document.activeElement);
   blocked = null;
   notice.hidden = true;
@@ -693,6 +714,133 @@ function unblock() {
   refresh();
   if (inNotice) fieldOf(view).focus();
 }
+
+// ─── A notice's short form: its full sentence in a tooltip ───────────────────────────────────
+// The tooltip is a popover: drawn over the page, it is never clipped by the panel, the strip or
+// the room. It opens on the label under a pointer, with the focus, and on a tap; it stays while
+// the pointer is over the notice, on its way to the tooltip, or over the tooltip itself, and
+// closes with Escape (before the panel does), the focus leaving, a second tap, a press elsewhere,
+// or the notice changing. A screen reader reads the sentence as the label's description (the
+// tooltip itself is hidden from it, so as not to read it twice).
+
+function showTip() {
+  clearTimeout(tipTimer);
+  if (!BRIEF || brief.hidden || !panel.open || tip.matches(":popover-open")) return;
+  tip.showPopover();
+  tip.scrollTop = 0; // from its start, where it scrolls
+  placeTip();
+}
+
+function hideTip() {
+  clearTimeout(tipTimer);
+  hovering = false; // until the pointer enters the label again
+  if (BRIEF && tip.matches(":popover-open")) tip.hidePopover();
+}
+
+/**
+ * Where the tooltip may be: under the panel's header, which it never covers (the AI disclosure,
+ * the tabs), within the part of the window in view (a virtual keyboard leaves less of it). There,
+ * against the notice's lower edge, with no gap for the pointer to cross and nothing invisible to
+ * bridge one: it covers neither the label nor the contact link, beside the label or wrapped under
+ * it. Aligned with the label. Where the window leaves less room than that under the notice, the
+ * tooltip moves up over it, as far as the header (a tap or a click on it closes it, and the link
+ * is there again); where even that is too short for the sentence, the tooltip scrolls.
+ */
+function placeTip() {
+  const seen = window.visualViewport;
+  const edge = 8;
+  const left = (seen?.offsetLeft ?? 0) + edge;
+  const right = left + (seen?.width ?? window.innerWidth) - 2 * edge;
+  const top = Math.ceil(Math.max((seen?.offsetTop ?? 0) + edge, main.getBoundingClientRect().top));
+  const bottom = (seen?.offsetTop ?? 0) + (seen?.height ?? window.innerHeight) - edge;
+  tip.style.maxWidth = `${Math.min(288, right - left)}px`;
+  tip.style.maxHeight = `${Math.max(0, bottom - top)}px`;
+  const box = tip.getBoundingClientRect();
+  const under = notice.getBoundingClientRect().bottom - 1; // on the notice's border: no gap
+  const start = brief.getBoundingClientRect().left;
+  tip.style.left = `${Math.max(left, Math.min(start, right - box.width))}px`;
+  tip.style.top = `${Math.max(top, Math.min(under, bottom - box.height))}px`;
+  // A finger moves the sentence only where it scrolls (elsewhere it moves nothing: CSS).
+  tip.style.touchAction = tip.scrollHeight > tip.clientHeight ? "pan-y pinch-zoom" : "";
+}
+
+/** The tooltip follows its label, and closes once the label is scrolled out of the room. */
+function followTip() {
+  if (!BRIEF || !tip.matches(":popover-open")) return;
+  const label = brief.getBoundingClientRect();
+  const room = main.getBoundingClientRect();
+  if (label.bottom <= room.top || label.top >= room.bottom) hideTip();
+  else placeTip();
+}
+
+/** Closes the tooltip shortly after the pointer left the notice and the tooltip, unless focused. */
+function leaveTip() {
+  hovering = false;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => {
+    if (!hovering && document.activeElement !== brief) hideTip();
+  }, 200);
+}
+
+brief.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "touch") return; // a tap is a click
+  hovering = true;
+  showTip();
+});
+// The pointer's way from the label to the sentence, at any pace: the notice (its padding, the
+// contact link wrapped under the label), then the tooltip against it, which is in the notice in
+// the document, where entering and leaving are counted, wherever it is drawn. Leaving both closes
+// it; the notice outside the label never opens it.
+notice.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "touch") return; // a finger lifted off it is not a pointer leaving
+  hovering = true;
+  clearTimeout(tipTimer);
+});
+notice.addEventListener("pointerleave", (event) => event.pointerType !== "touch" && leaveTip());
+// A tooltip with nothing to scroll: a wheel over it would scroll the page behind the panel, which
+// the panel's own guard lets through (the tooltip is in the room). Zooming with Ctrl stays, and
+// the wheel of a tooltip that scrolls, which keeps it for itself (CSS).
+tip.addEventListener("wheel", (event) => {
+  if (!event.ctrlKey && tip.scrollHeight <= tip.clientHeight) event.preventDefault();
+}, { passive: false });
+brief.addEventListener("focus", showTip);
+brief.addEventListener("blur", () => {
+  if (!hovering) hideTip();
+});
+// A tap, Enter or Space opens it, or closes it when it was open before that press (the focus a
+// tap gives the label opens it on the way to the click: that one stays); a mouse click keeps it.
+brief.addEventListener("click", (event) => {
+  const press = event.detail === 0 ? null : pressed; // a key: no press of a pointer
+  pressed = null;
+  const open = press ? press.open : tip.matches(":popover-open");
+  if (press?.by !== "mouse" && open) hideTip();
+  else showTip();
+});
+// The focus never goes into the tooltip, hidden from a screen reader: not with Tab, even where it
+// scrolls (its tabindex), nor with a press.
+tip.addEventListener("mousedown", (event) => event.preventDefault());
+// A tap or a click on the tooltip closes it: a finger has no pointer to take off it, and what it
+// may cover (the contact link, where the window is short) is there again.
+tip.addEventListener("click", hideTip);
+document.addEventListener("pointerdown", (event) => {
+  const within = brief.contains(event.target) || tip.contains(event.target);
+  pressed = within ? { by: event.pointerType, open: tip.matches(":popover-open") } : null;
+  if (!within) hideTip();
+}, true);
+// Before anything else gets Escape: the panel's own handler (floating) or the browser (the modal
+// sheet, which a cancelled keydown leaves open).
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.isComposing) return;
+  if (!BRIEF || !tip.matches(":popover-open")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  hideTip();
+}, true);
+main.addEventListener("scroll", followTip, { passive: true });
+window.addEventListener("resize", followTip);
+window.visualViewport?.addEventListener("resize", followTip);
+window.visualViewport?.addEventListener("scroll", followTip);
+panel.addEventListener("close", hideTip);
 
 /** Blocks sending for `seconds`, then lets the visitor send again. */
 function pause(text, seconds, withContact) {

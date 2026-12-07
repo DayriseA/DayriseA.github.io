@@ -1483,6 +1483,82 @@ html:has(.askfolio:modal) {
   text-decoration-thickness: 2px;
 }
 
+/* A notice's short form: a label with more to read, the page's sign for it a small lamp-lit ring
+   with an "i", as a dial's mark, and its dotted underline; the full sentence in a tooltip drawn as
+   the page's own (.tip), which assistant.js places against the notice, under the panel's header
+   and in the window. */
+.askfolio__brief {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 10px 0 0; /* its sign apart from the contact link after it */
+  padding: 0;
+  vertical-align: middle;
+  font: inherit;
+  color: var(--paper);
+  text-align: start;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--lamp);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .24em;
+  background: none;
+  border: 0;
+  cursor: help;
+}
+
+.askfolio__brief::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: var(--lamp);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='4.75' r='1.05'/%3E%3Cpath d='M8 7.25v4.5' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7.25' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='4.75' r='1.05'/%3E%3Cpath d='M8 7.25v4.5' stroke='%23000' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: .85;
+  transition: opacity .2s;
+}
+
+.askfolio__brief:hover,
+.askfolio__brief:focus-visible {
+  color: var(--lamp-soft);
+}
+
+.askfolio__brief:hover::after,
+.askfolio__brief:focus-visible::after {
+  opacity: 1;
+}
+
+.askfolio__brief-tip {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(18rem, calc(100vw - 16px)); /* assistant.js: the part of the window in view */
+  margin: 0;
+  padding: 7px 12px 8px;
+  overflow: hidden auto; /* assistant.js: no taller than the room under the panel's header */
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(169, 187, 220, .3) transparent;
+  font: 400 .875rem/1.4 var(--sans);
+  letter-spacing: .01em;
+  overflow-wrap: break-word;
+  color: var(--moon);
+  background: var(--zenith);
+  border: 1px solid var(--askfolio-line);
+  border-radius: 6px;
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, .6);
+  touch-action: pinch-zoom; /* a finger over it moves nothing behind it (a wheel: assistant.js) */
+  display: none;
+}
+
+/* Shown only while open, whatever the browser's own style for popovers: a browser without them
+   drops this rule, its selector unknown, and never shows the empty box. */
+.askfolio__brief-tip:popover-open {
+  display: block;
+}
+
 /* ---------- The day's limits: the visitor's share and the service's budget ----------
    Information, not an alarm: small moonlight type, the counter's, in the strip shared by both
    views, since messages and job offers spend alike. The line of the service's budget is a note
@@ -2752,6 +2828,11 @@ html:has(.askfolio:modal) {
   .askfolio__gauge-fill {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+
+  .askfolio__brief::after {
+    forced-color-adjust: none;
+    background: ButtonText;
   }
 
   .askfolio__gauge {
