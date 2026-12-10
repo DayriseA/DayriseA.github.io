@@ -54,7 +54,7 @@
       <header class="doc__head" id="top">
         <h1>Privacy</h1>
         <p class="doc__lede">What happens to your data when you visit this portfolio and use its AI assistant, in plain&nbsp;words.</p>
-        <p class="doc__date">Last updated on <time datetime="2026-12-05">5 December 2026</time></p>
+        <p class="doc__date">Last updated on <time datetime="2026-12-10">10 December 2026</time></p>
       </header>
 
       <nav class="doc__toc" aria-labelledby="toc-title">
@@ -151,8 +151,12 @@
           <h2 id="processors">Who handles the data on my behalf</h2>
           <dl class="doc__list">
             <div>
+              <dt>Anthropic</dt>
+              <dd>Runs the AI model that answers first (Claude). For each question, Anthropic receives the question with the latest exchanges of the conversation (as many as the model can take) and the portfolio content the assistant reads, or, for an analysis, the text of the job offer, and returns the answer. Anthropic handles this data under its own commercial terms and privacy&nbsp;policy.</dd>
+            </div>
+            <div>
               <dt>OpenRouter, and the AI provider it selects</dt>
-              <dd>For each question, OpenRouter receives the question with the latest exchanges of the conversation (as many as the model can take), the portfolio content the assistant reads and a hashed conversation identifier, or, for an analysis, the text of the job offer; it passes them to an AI model run by an inference provider, and returns its answer. The requests ask OpenRouter to use DeepInfra, Fireworks or Parasail first, and, whichever provider it uses, to choose only providers that it lists as not collecting the data they receive and as keeping no prompts or answers after processing (“zero data retention”). These are settings of the request: what each company actually does is governed by its own&nbsp;terms.</dd>
+              <dd>Takes over when Anthropic cannot answer (a failure on its side, or my usage limit there reached). OpenRouter then receives the same content, with a hashed conversation identifier; it passes them to an AI model run by an inference provider, and returns its answer. The requests ask OpenRouter to choose only providers that it lists as not collecting the data they receive and as keeping no prompts or answers after processing (“zero data retention”). These are settings of the request: what each company actually does is governed by its own&nbsp;terms.</dd>
             </div>
             <div>
               <dt>Cloudflare</dt>

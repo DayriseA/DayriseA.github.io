@@ -54,7 +54,7 @@
       <header class="doc__head" id="top">
         <h1>Confidentialité</h1>
         <p class="doc__lede">Ce que deviennent vos données quand vous visitez ce portfolio et utilisez son assistant IA, en termes&nbsp;simples.</p>
-        <p class="doc__date">Mise à jour le <time datetime="2026-12-05">5&nbsp;décembre 2026</time></p>
+        <p class="doc__date">Mise à jour le <time datetime="2026-12-10">10&nbsp;décembre 2026</time></p>
       </header>
 
       <nav class="doc__toc" aria-labelledby="toc-title">
@@ -151,8 +151,12 @@
           <h2 id="sous-traitants">Qui traite les données pour mon compte</h2>
           <dl class="doc__list">
             <div>
+              <dt>Anthropic</dt>
+              <dd>Exécute le modèle d’IA qui répond en premier (Claude). Pour chaque question, Anthropic reçoit la question avec les derniers échanges de la conversation (autant que le modèle peut en prendre) et le contenu du portfolio que l’assistant consulte, ou, pour une analyse, le texte de l’offre d’emploi, et renvoie la réponse. Anthropic traite ces données selon ses propres conditions commerciales et sa politique de confidentialité.</dd>
+            </div>
+            <div>
               <dt>OpenRouter, et le fournisseur d’IA qu’il sélectionne</dt>
-              <dd>Pour chaque question, OpenRouter reçoit la question avec les derniers échanges de la conversation (autant que le modèle peut en prendre), le contenu du portfolio que l’assistant consulte et un identifiant de conversation haché, ou, pour une analyse, le texte de l’offre d’emploi&nbsp;; il les transmet à un modèle d’IA exécuté par un fournisseur d’inférence, et renvoie sa réponse. Les requêtes demandent à OpenRouter d’utiliser en priorité DeepInfra, Fireworks ou Parasail et, quel que soit le fournisseur retenu, de ne choisir que des fournisseurs qu’il indique comme ne collectant pas les données reçues et ne conservant ni les requêtes ni les réponses après traitement («&nbsp;<span lang="en">zero data retention</span>&nbsp;»). Ce sont des paramètres de la requête&nbsp;: ce que fait réellement chaque société relève de ses propres conditions.</dd>
+              <dd>Prend le relais quand Anthropic ne peut pas répondre (une défaillance de son côté, ou ma limite d’utilisation chez Anthropic atteinte). OpenRouter reçoit alors le même contenu, accompagné d’un identifiant de conversation haché&nbsp;; il les transmet à un modèle d’IA exécuté par un fournisseur d’inférence, et renvoie sa réponse. Les requêtes demandent à OpenRouter de ne choisir que des fournisseurs qu’il indique comme ne collectant pas les données reçues et ne conservant ni les requêtes ni les réponses après traitement («&nbsp;<span lang="en">zero data retention</span>&nbsp;»). Ce sont des paramètres de la requête&nbsp;: ce que fait réellement chaque société relève de ses propres conditions.</dd>
             </div>
             <div>
               <dt>Cloudflare</dt>
