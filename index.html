@@ -263,6 +263,41 @@
         <article class="project">
           <i class="wp wp--ring" data-pt></i>
           <div class="project__body">
+            <p class="kind">Personal project, open source</p>
+            <h3>Askfolio</h3>
+            <p class="project__lede">Askfolio powers this site’s AI&nbsp;assistant.</p>
+            <p>I built Askfolio to answer the questions a CV leaves open. The challenge was to give an AI agent the tools to explore my projects while controlling what it can access, what it can share and how much it can&nbsp;cost.</p>
+            <ul class="ticks">
+              <li>Look through the code to explain what I built and the technical choices I made</li>
+              <li>Compare my experience with a job description, requirement by requirement, and flag gaps</li>
+              <li>Choose what the agent can read and share for each project</li>
+              <li>Open the assistant to the public while keeping costs under control</li>
+            </ul>
+            <p>Under the hood: the agent has three read-only tools to list, search and read files in a filtered copy of the repositories. Answers show the sources the agent consulted. A second model checks answers that draw on private&nbsp;code.</p>
+            <p>Other developers can host Askfolio themselves and integrate it into their own&nbsp;portfolios.</p>
+            <p class="project__note"><em>You can even ask it how it works. Askfolio can explore its own source&nbsp;code.</em></p>
+            <div class="actions">
+              <a class="gh" href="https://github.com/DayriseA/askfolio" target="_blank" rel="noopener" aria-label="Askfolio source code on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 .2a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 .2z"/></svg><span class="tip" aria-hidden="true">View the source code</span></a>
+              <button class="askfolio-topic" type="button" data-askfolio-scope="project:askfolio" hidden><svg class="askfolio-dial" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle cx="20" cy="20" r="18.5" class="askfolio-dial__rim"/><circle cx="20" cy="20" r="14.5" pathLength="360" class="askfolio-dial__ticks"/><path d="M16.11 16.11a5.5 5.5 0 0 0 0 7.78M23.89 16.11a5.5 5.5 0 0 1 0 7.78M13.28 13.28a9.5 9.5 0 0 0 0 13.44M26.72 13.28a9.5 9.5 0 0 1 0 13.44" class="askfolio-dial__waves"/><circle cx="20" cy="20" r="2.1" class="askfolio-dial__lamp"/></svg><span class="askfolio-topic__text">Ask the assistant<span class="vh"> about Askfolio</span></span></button>
+            </div>
+          </div>
+          <aside class="stack">
+            <h4>Stack</h4>
+            <ul>
+              <li>TypeScript / Node.js / Hono</li>
+              <li>Vercel AI SDK / Zod</li>
+              <li>Anthropic API / OpenRouter</li>
+              <li>Web Components</li>
+              <li>Convex</li>
+              <li>Cloudflare Turnstile</li>
+              <li>Docker / Fly.io</li>
+            </ul>
+          </aside>
+        </article>
+
+        <article class="project">
+          <i class="wp wp--ring" data-pt></i>
+          <div class="project__body">
             <p class="kind">Freelance project</p>
             <h3>AI Social Media Coach</h3>
             <p>Business owners connect their Facebook and Instagram accounts, describe their business, and get AI coaching based on their own&nbsp;data.</p>
@@ -445,6 +480,7 @@
             <option value="profile">Adrien’s background</option>
             <optgroup label="Projects">
               <option value="project:checkout-surge">Checkout Surge</option>
+              <option value="project:askfolio">Askfolio</option>
               <option value="project:social-media-coach">AI Social Media Coach</option>
               <option value="project:oc-lettings">OC Lettings</option>
               <option value="project:epicevents-crm">EpicEvents CRM</option>
@@ -474,6 +510,9 @@
               <p class="askfolio__invite">Ask anything about this project.</p>
               <ul class="askfolio__suggestions" aria-label="Suggested questions">
                 <li><button class="askfolio__suggestion" type="button">In your view, what is most interesting about this project?</button></li>
+                <li data-askfolio-scopes="project:askfolio"><button class="askfolio__suggestion" type="button">How do you find information in a project’s code?</button></li>
+                <li data-askfolio-scopes="project:askfolio"><button class="askfolio__suggestion" type="button">What safeguards are in place to limit the risks of a public AI assistant?</button></li>
+                <li data-askfolio-scopes="project:askfolio"><button class="askfolio__suggestion" type="button">How do you handle projects that contain confidential code?</button></li>
                 <li data-askfolio-scopes="project:oc-lettings project:epicevents-crm project:gudlift-registration project:softdesk-api"><button class="askfolio__suggestion" type="button">What was the goal of this training project? Which skills does it exercise?</button></li>
               </ul>
             </div>
