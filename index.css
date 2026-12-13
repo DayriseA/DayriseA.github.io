@@ -1050,10 +1050,6 @@ h1 span {
   top: -44px;
 }
 
-.project--lead > .wp {
-  top: calc(29px + clamp(2.75rem, 1.7rem + 4.6vw, 5.25rem) * .5 - 8px);
-}
-
 .project--log > .wp {
   top: 14px;
 }
@@ -1071,12 +1067,6 @@ h1 span {
   line-height: 1.08;
   letter-spacing: -.012em;
   color: var(--paper);
-}
-
-.project--lead h3 {
-  font-size: clamp(2.75rem, 1.7rem + 4.6vw, 5.25rem);
-  line-height: .98;
-  letter-spacing: -.025em;
 }
 
 .project__body > p,
