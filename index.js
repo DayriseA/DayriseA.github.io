@@ -22,7 +22,16 @@
 
   const STEP = 5; // px between samples along the route
   const TURN = 30; // radius of a rounded turn
+  const PIECE = 240; // longest piece of the route, px
+  const DOTS = 7.1; // one dot and its gap, px: the sum of .route__plan's stroke-dasharray
 
+  // The route is drawn in short pieces: a browser repaints the whole box of a path that changes,
+  // and a single path would be as tall as the page, repainted on every frame of a scroll.
+  // The two paths of the markup are the models of these pieces.
+  plan.remove();
+  flown.remove();
+
+  let pieces = []; // { dots, line, from, length, shown }, from the first waypoint down
   let samples = []; // [{ x, y }] every STEP px of the flyable route
   let marks = []; // visible waypoints: { el, s }
   let total = 0;
@@ -61,7 +70,14 @@
 
     const dest = pts[pts.length - 1].kind === 'dest' ? pts.pop() : null;
 
-    let d = `M${pts[0].x} ${pts[0].y}`;
+    const shapes = [];
+    let from = pts[0];
+    const lineTo = (to) => {
+      const count = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / PIECE));
+      const at = (i) => `${from.x + ((to.x - from.x) * i) / count} ${from.y + ((to.y - from.y) * i) / count}`;
+      for (let i = 0; i < count; i++) shapes.push(`M${at(i)}L${at(i + 1)}`);
+      from = to;
+    };
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i];
       const next = pts[i + 1];
@@ -74,21 +90,40 @@
         const ay = p.y - ((p.y - prev.y) / inLen) * r;
         const bx = p.x + ((next.x - p.x) / outLen) * r;
         const by = p.y + ((next.y - p.y) / outLen) * r;
-        d += `L${ax} ${ay}Q${p.x} ${p.y} ${bx} ${by}`;
+        lineTo({ x: ax, y: ay });
+        shapes.push(`M${ax} ${ay}Q${p.x} ${p.y} ${bx} ${by}`);
+        from = { x: bx, y: by };
       } else {
-        d += `L${p.x} ${p.y}`;
+        lineTo(p);
       }
     }
-    plan.setAttribute('d', d);
-    flown.setAttribute('d', d);
+
+    for (const piece of pieces) {
+      piece.dots.remove();
+      piece.line.remove();
+    }
+    pieces = shapes.map((d) => ({ dots: addPath(plan, d, destLeg), line: addPath(flown, d, craft), shown: 0 }));
+    total = 0;
+    for (const piece of pieces) {
+      piece.from = total;
+      piece.length = piece.line.getTotalLength();
+      total += piece.length;
+    }
+    for (const piece of pieces) {
+      piece.dots.style.strokeDashoffset = piece.from % DOTS; // the dots keep their spacing from piece to piece
+      piece.line.style.visibility = 'hidden';
+    }
 
     const end = pts[pts.length - 1];
     destLeg.setAttribute('d', dest ? `M${end.x} ${end.y}L${dest.x} ${dest.y}` : '');
 
-    total = flown.getTotalLength();
     samples = [];
-    for (let l = 0; l <= total; l += STEP) samples.push(flown.getPointAtLength(l));
-    samples.push(flown.getPointAtLength(total));
+    let l = 0;
+    for (const { line, from: start, length } of pieces) {
+      for (; l < start + length; l += STEP) samples.push(line.getPointAtLength(l - start));
+    }
+    const final = pieces[pieces.length - 1];
+    samples.push(final.line.getPointAtLength(final.length));
 
     marks = pts
       .filter((p) => p.el.classList.contains('wp'))
@@ -100,6 +135,13 @@
     aim();
     s = still.matches ? sGoal : Math.min(s, total);
     wake();
+  }
+
+  function addPath(model, d, before) {
+    const path = model.cloneNode();
+    path.setAttribute('d', d);
+    svg.insertBefore(path, before);
+    return path;
   }
 
   // The route only ever descends, so a height on the page maps to one distance along it.
@@ -144,7 +186,14 @@
     if (s === drawn) return;
     drawn = s;
     const p = pointAt(s);
-    flown.style.strokeDasharray = `${s.toFixed(1)} ${total + 10}`;
+    // Only the pieces the craft has moved along are touched, so only they are repainted.
+    for (const piece of pieces) {
+      const shown = Math.min(piece.length, Math.max(0, s - piece.from));
+      if (shown === piece.shown) continue;
+      piece.shown = shown;
+      piece.line.style.visibility = shown > 0 ? 'inherit' : 'hidden';
+      piece.line.style.strokeDasharray = shown < piece.length ? `${shown.toFixed(1)} ${piece.length + 10}` : 'none';
+    }
     craft.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
     craft.style.opacity = s > 1 ? 1 : 0;
 
