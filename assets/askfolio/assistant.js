@@ -72,6 +72,7 @@ const TEXT = {
     sources: "Sources",
     stopped: "Stopped.",
     interrupted: "The answer was interrupted.",
+    failed: "The assistant is temporarily unavailable. Please try again in a moment.", // one turn
     expired: "Your previous conversation expired. A new one has started.",
     full: "This conversation has reached its maximum length. Your next message starts a new one.",
     humanCheck: "The human check failed. Please try again.",
@@ -85,13 +86,14 @@ const TEXT = {
     share: (percent) => `You have used ${number(percent)}% of your daily limit.`,
     reached: (hour) => `You have reached your limit for today. You can use the assistant again from ${hour}.`,
     reachedBrief: "Daily quota used up", // the same notice, short: the sentence in its tooltip
-    unavailable: "The assistant is currently unavailable.",
+    unavailable: "The assistant is temporarily unavailable. Please try again in a minute.",
     tooLong: (max) => `Your message is too long (${number(max)} characters max).`,
     readingOffer: "Reading the job offer…",
     writingReport: "Writing the report…",
     checkingReport: "Checking the report before showing it…",
     offerStopped: "Analysis stopped.",
     offerInterrupted: "The analysis was interrupted.",
+    offerFailed: "The analysis failed temporarily. Please try again in a moment.",
     offerLimited: "You have reached the usage limit for now. Please come back later.",
     offerType: "Only PDF files are accepted.",
     offerSize: (bytes) => `The file is too large (${megabytes(bytes)} MB max).`,
@@ -131,6 +133,7 @@ const TEXT = {
     sources: "Sources",
     stopped: "Réponse arrêtée.",
     interrupted: "La réponse a été interrompue.",
+    failed: "L’assistant est momentanément indisponible. Réessayez dans quelques instants.",
     expired: "Votre conversation précédente a expiré. Une nouvelle conversation a commencé.",
     full: "Cette conversation a atteint sa longueur maximale. Votre prochain message en commencera une nouvelle.",
     humanCheck: "La vérification anti-robot a échoué. Réessayez.",
@@ -144,13 +147,14 @@ const TEXT = {
     share: (percent) => `Vous avez utilisé ${number(percent)} % de votre limite quotidienne.`,
     reached: (hour) => `Vous avez atteint votre limite pour aujourd’hui. Vous pourrez de nouveau utiliser l’assistant à partir de ${hour}.`,
     reachedBrief: "Quota journalier épuisé",
-    unavailable: "L’assistant est momentanément indisponible.",
+    unavailable: "L’assistant est momentanément indisponible. Réessayez dans une minute.",
     tooLong: (max) => `Votre message est trop long (${number(max)} caractères maximum).`,
     readingOffer: "Lecture de l’offre d’emploi…",
     writingReport: "Rédaction du rapport…",
     checkingReport: "Vérification du rapport avant affichage…",
     offerStopped: "Analyse arrêtée.",
     offerInterrupted: "L’analyse a été interrompue.",
+    offerFailed: "L’analyse a échoué temporairement. Réessayez dans quelques instants.",
     offerLimited: "Vous avez atteint la limite d’utilisation pour le moment. Revenez plus tard.",
     offerType: "Seuls les fichiers PDF sont acceptés.",
     offerSize: (bytes) => `Le fichier est trop volumineux (${megabytes(bytes)} Mo maximum).`,
@@ -187,6 +191,7 @@ const OFFER_TEXT = {
   checking: TEXT.checkingReport,
   stopped: TEXT.offerStopped,
   interrupted: TEXT.offerInterrupted,
+  failed: TEXT.offerFailed,
   limited: TEXT.offerLimited,
 };
 
@@ -679,6 +684,7 @@ function afterTurn() {
  */
 function block(text, until, withContact = true, kind = null, short = null) {
   const focused = document.activeElement; // before a part of the notice it is on may go
+  clearTimeout(timer); // the end of a notice this one replaces (see pause)
   blocked = { until: until ?? 0, kind };
   notice.hidden = false;
   challenge.hidden = true; // no challenge, nor its last state ("Success"), under the notice
@@ -842,18 +848,18 @@ window.visualViewport?.addEventListener("resize", followTip);
 window.visualViewport?.addEventListener("scroll", followTip);
 panel.addEventListener("close", hideTip);
 
-/** Blocks sending for `seconds`, then lets the visitor send again. */
+/** Blocks sending for `seconds`, then lets the visitor send again, without any request. */
 function pause(text, seconds, withContact) {
   block(text, Date.now() + seconds * 1000, withContact);
-  clearTimeout(timer);
   timer = setTimeout(unblock, seconds * 1000);
 }
 
 /**
- * Once a notice's time has passed, asks health again, on a visitor's action only: the focus
- * coming into the panel, or a send. Concurrent calls share one request. Otherwise it only draws
- * the day's limits again, which need no request: after 00:00 UTC, yesterday's share and budget
- * line leave (`client.usage` holds nulls).
+ * Once the time of a notice still shown has passed, asks health again, on a visitor's action only:
+ * the focus coming into the panel, or a send. Concurrent calls share one request. A short notice
+ * (the service unavailable, too many requests) needs none: it leaves by itself (see pause).
+ * Otherwise it only draws the day's limits again, which need no request: after 00:00 UTC,
+ * yesterday's share and budget line leave (`client.usage` holds nulls).
  */
 function recheck() {
   if (blocked === null || Date.now() < blocked.until) {
@@ -864,7 +870,7 @@ function recheck() {
     checking = null;
     if (answer.status === "available") unblock();
     else if (answer.status === "budget_exhausted") dayClosed(answer.retryAt);
-    else block(TEXT.unavailable, Date.now() + 60_000);
+    else pause(TEXT.unavailable, 60);
   });
   return checking;
 }
@@ -911,12 +917,12 @@ function fail(error, say, words = TEXT) {
     case "unavailable":
       return error.status === "budget_exhausted"
         ? dayClosed(Date.now() + 3_600_000, client.usage.resetAt) // health again in an hour
-        : block(words.unavailable, Date.now() + 60_000);
+        : pause(words.unavailable, 60);
     case "network":
       return say(words.network);
     case "dropped":
     case "stream":
-      return say(words.interrupted);
+      return say(error.code === "service_unavailable" ? words.failed : words.interrupted);
     case "http":
       if (error.code === "rate_limited" && error.limit === "visitor_daily_budget") {
         return limitReached(error.retryAfter ?? null);
@@ -937,7 +943,7 @@ function fail(error, say, words = TEXT) {
           : dayClosed(Date.now() + seconds * 1000);
       }
       if (error.code === "service_unavailable") {
-        return block(words.unavailable, Date.now() + 60_000);
+        return pause(words.unavailable, 60);
       }
       if (error.code === "conversation_limit") {
         client.newConversation();
@@ -1681,7 +1687,10 @@ function fitField() {
   const rest = signal.offsetHeight + topic.parentElement.offsetHeight + body + form.offsetHeight -
     question.offsetHeight;
   const room = main.clientHeight - rest;
+  // The room a long question gains is taken from the log, which keeps showing its latest messages.
+  const following = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
   question.style.setProperty("--askfolio-room", `${Math.floor(room)}px`);
+  if (following) log.scrollTop = log.scrollHeight;
 }
 
 // The room changes with the panel's size, the strip at its top (inside the room, so the room's own
@@ -1805,6 +1814,9 @@ form.addEventListener("submit", async (event) => {
   // This answer may have used the rest of the visitor's limit, or of the day; a failed turn's last
   // event may say so too (no retry then).
   afterTurn();
+  // A failure's note stays in view: the question back in the field, or a notice, may have taken
+  // room from the log since it was written.
+  if (!result.ok) log.scrollTop = log.scrollHeight;
   applyPending(); // a topic button pressed during the turn
   if (!panel.contains(document.activeElement)) leaveStop(active); // once the result is drawn
 });
