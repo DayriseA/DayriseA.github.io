@@ -154,7 +154,7 @@ const TEXT = {
     checkingReport: "Vérification du rapport avant affichage…",
     offerStopped: "Analyse arrêtée.",
     offerInterrupted: "L’analyse a été interrompue.",
-    offerFailed: "L’analyse a échoué temporairement. Réessayez dans quelques instants.",
+    offerFailed: "L’analyse n’a pas pu aboutir. Réessayez dans quelques instants.",
     offerLimited: "Vous avez atteint la limite d’utilisation pour le moment. Revenez plus tard.",
     offerType: "Seuls les fichiers PDF sont acceptés.",
     offerSize: (bytes) => `Le fichier est trop volumineux (${megabytes(bytes)} Mo maximum).`,
